@@ -56,6 +56,11 @@ data:
   # "true" keeps them for an external agent; "false" hides them with AI on.
   # AI_UI_ENABLED: "true"
 
+  # "false" keeps everyone on the AI provider above, or stops all notifications
+  # to channels people add themselves. Saved entries are ignored, not deleted.
+  USER_AI_ENDPOINTS_ENABLED: "true"
+  USER_NOTIFICATION_CHANNELS_ENABLED: "true"
+
   # Logging
   LOG_LEVEL: "INFO"
 
@@ -77,6 +82,16 @@ data:
   SMTP_PORT: "587"
   SMTP_FROM_NAME: "Wardrowbe"
   SMTP_FROM_EMAIL: ""
+
+  # Photo storage (API and both workers)
+  IMAGE_STORAGE_BACKEND: "local"
+  # S3_BUCKET: "your-private-wardrobe-bucket"
+  # S3_REGION: "eu-west-1"
+  # S3_PREFIX: "wardrowbe/photos"
+  AWS_ENDPOINT_URL_S3: ""
+  # Set both to "when_required" for Garage or other providers that require it.
+  AWS_REQUEST_CHECKSUM_CALCULATION: "when_supported"
+  AWS_RESPONSE_CHECKSUM_VALIDATION: "when_supported"
 
   # Image worker (rotation, background removal)
   IMAGE_WORKER_CONCURRENCY: "1"

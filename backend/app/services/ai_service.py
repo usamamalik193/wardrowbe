@@ -5,9 +5,8 @@ import json
 import logging
 import math
 import re
-from collections.abc import Sequence
-from pathlib import Path
-from typing import BinaryIO, Literal
+from collections.abc import Callable, Sequence
+from typing import Literal
 
 import httpx
 from PIL import Image, ImageOps
@@ -21,13 +20,17 @@ from app.utils.ai_endpoints import endpoint_api_key
 from app.utils.errors import Coded
 from app.utils.garment_vocabulary import (
     COLORS,
+    FABRIC_TYPES,
     FITS,
     FORMALITY,
+    MATERIAL_WEIGHTS,
     MATERIALS,
     PATTERNS,
     SEASONS,
+    SLEEVES,
     STYLES,
     TYPES,
+    WEIGHTS,
     normalize_color,
     render_tagging_prompt,
 )
@@ -58,6 +61,7 @@ class TextGenerationResult(BaseModel):
     content: str
     model: str
     endpoint: str
+    truncated: bool = False
 
 
 class ClothingTags(BaseModel):
@@ -71,6 +75,8 @@ class ClothingTags(BaseModel):
     formality: str | None = None
     season: list[str] = []
     fit: str | None = None
+    weight: str | None = None
+    sleeve: str | None = None
     confidence: float = 0.0
     logprobs_confidence: float | None = None
     description: str | None = None
@@ -96,6 +102,8 @@ class ClothingTags(BaseModel):
             or self.style
             or self.season
             or self.fit
+            or self.weight
+            or self.sleeve
         )
 
 
@@ -119,6 +127,8 @@ VALID_PATTERNS = set(PATTERNS)
 VALID_MATERIALS = set(MATERIALS)
 VALID_FORMALITY = set(FORMALITY)
 VALID_FIT = set(FITS)
+VALID_WEIGHTS = set(WEIGHTS)
+VALID_SLEEVES = set(SLEEVES)
 VALID_STYLES = set(STYLES)
 VALID_SEASONS = set(SEASONS)
 
@@ -376,7 +386,8 @@ class AIService:
 
         Args:
             endpoints: List of endpoint configs from user preferences.
-                      If None or empty, uses default from settings.
+                      If None, empty or switched off by the operator
+                      (user_ai_endpoints_enabled), uses default from settings.
 
         Raises:
             AIDisabledError: backstop when internal AI is disabled; call sites
@@ -391,7 +402,7 @@ class AIService:
         # Build endpoint list
         self._endpoints: list[AIEndpointConfig] = []
 
-        if endpoints:
+        if endpoints and self.settings.user_ai_endpoints_enabled:
             for ep in endpoints:
                 if ep.get("enabled", True):
                     self._endpoints.append(
@@ -404,6 +415,7 @@ class AIService:
                             api_key=endpoint_api_key(ep, self.api_key),
                         )
                     )
+            logger.info("Using %d custom AI endpoints", len(self._endpoints))
 
         # Always add default endpoint as fallback (even if user has custom endpoints)
         # This ensures we can fall back to in-house Ollama if user endpoints are unreachable
@@ -433,14 +445,12 @@ class AIService:
             headers["Authorization"] = f"Bearer {endpoint.api_key}"
         return headers
 
-    def _preprocess_image(
-        self, image_path: str | Path | BinaryIO, max_size: int = MAIN_PHOTO_MAX_PX
-    ) -> str:
+    def _preprocess_image(self, image_data: bytes, max_size: int = MAIN_PHOTO_MAX_PX) -> str:
         """
         Preprocess image for AI analysis.
         Returns base64-encoded JPEG string.
         """
-        with Image.open(image_path) as img:
+        with Image.open(io.BytesIO(image_data)) as img:
             # Convert to RGB if necessary
             if img.mode != "RGB":
                 img = img.convert("RGB")
@@ -539,6 +549,13 @@ class AIService:
         tags.style = validate_list(data.get("style", []), VALID_STYLES)
         tags.season = validate_list(data.get("season", []), VALID_SEASONS)
         tags.fit = validate_value(data.get("fit"), VALID_FIT)
+        tags.weight = validate_value(data.get("weight"), VALID_WEIGHTS)
+        if tags.type not in FABRIC_TYPES:
+            # The weight of a tie, a bag or a shoe says nothing about the season it suits.
+            tags.weight = None
+        elif tags.weight is None:
+            tags.weight = MATERIAL_WEIGHTS.get(tags.material or "")
+        tags.sleeve = validate_value(data.get("sleeve"), VALID_SLEEVES)
         tags.confidence = compute_tag_completeness(tags)
 
         logger.info(
@@ -757,34 +774,34 @@ class AIService:
             last_error.retryable = True
         return None, last_error, None
 
-    def _preprocess_extra_images(self, image_paths: Sequence[str | Path]) -> list[str]:
+    def _preprocess_extra_images(self, photos: Sequence[Callable[[], bytes]]) -> list[str]:
         images = []
-        for path in image_paths:
+        for read_photo in photos:
             try:
-                images.append(self._preprocess_image(path, EXTRA_PHOTO_MAX_PX))
+                images.append(self._preprocess_image(read_photo(), EXTRA_PHOTO_MAX_PX))
             except Exception as e:
                 # The extra photos only add detail, so one that cannot be read must not
                 # cost the item its analysis.
-                logger.warning(f"Leaving out an unreadable extra photo {path}: {e}")
+                logger.warning(f"Leaving out an unreadable extra photo: {e}")
         return images
 
     async def analyze_image(
         self,
-        image_path: str | Path,
+        read_image: Callable[[], bytes],
         *,
         locale: str,
-        extra_image_paths: Sequence[str | Path] = (),
+        extra_images: Sequence[Callable[[], bytes]] = (),
     ) -> ClothingTags:
-        # PIL preprocessing is CPU-bound and synchronous; run off the event loop so
-        # concurrent tagging jobs don't stall each other's in-flight HTTP reads.
-        main_image = await asyncio.to_thread(self._preprocess_image, image_path)
-        extra_images = await asyncio.to_thread(self._preprocess_extra_images, extra_image_paths)
+        # Read and resize one photo at a time off the event loop. Only the
+        # resized encodings need to survive until the model has answered.
+        main_image = await asyncio.to_thread(lambda: self._preprocess_image(read_image()))
+        processed_extras = await asyncio.to_thread(self._preprocess_extra_images, extra_images)
 
         messages_tags, single_image_tags = _analysis_messages(
-            TAGGING_PROMPT, main_image, extra_images
+            TAGGING_PROMPT, main_image, processed_extras
         )
         messages_desc, single_image_desc = _analysis_messages(
-            DESCRIPTION_PROMPT.format(language=language_name(locale)), main_image, extra_images
+            DESCRIPTION_PROMPT.format(language=language_name(locale)), main_image, processed_extras
         )
 
         tags = ClothingTags()
@@ -838,7 +855,10 @@ class AIService:
         return tags
 
     async def read_label(
-        self, image_path: str | Path, *, extra_image_paths: Sequence[str | Path] = ()
+        self,
+        read_image: Callable[[], bytes],
+        *,
+        extra_images: Sequence[Callable[[], bytes]] = (),
     ) -> LabelText:
         """The brand and size the garment's photos spell out; empty when they show neither.
 
@@ -846,9 +866,9 @@ class AIService:
         Raises when no endpoint gave an answer.
         """
         main_image = await asyncio.to_thread(
-            self._preprocess_image, image_path, MAIN_PHOTO_TEXT_MAX_PX
+            lambda: self._preprocess_image(read_image(), MAIN_PHOTO_TEXT_MAX_PX)
         )
-        extra_images = await asyncio.to_thread(self._preprocess_extra_images, extra_image_paths)
+        processed_extras = await asyncio.to_thread(self._preprocess_extra_images, extra_images)
 
         def request(images: list[str]) -> list[dict]:
             return [
@@ -857,21 +877,21 @@ class AIService:
             ]
 
         content, error, _ = await self._call_with_fallback(
-            request([main_image, *extra_images]),
+            request([main_image, *processed_extras]),
             "label",
-            single_image_messages=request([main_image]) if extra_images else None,
+            single_image_messages=request([main_image]) if processed_extras else None,
         )
         if content is None:
             raise error or AIUnusableResponseError("AI returned nothing usable")
         return parse_label(content)
 
-    async def detect_garments(self, image_path: str | Path) -> list[DetectedGarment]:
+    async def detect_garments(self, image_data: bytes) -> list[DetectedGarment]:
         """Ask the vision model where each garment in the photo is. Writes nothing.
 
         Returns no garments when the model finds none or answers with something unreadable;
         raises when no endpoint could be reached at all, so a caller can tell the two apart.
         """
-        image_base64 = await asyncio.to_thread(self._preprocess_image, image_path)
+        image_base64 = await asyncio.to_thread(self._preprocess_image, image_data)
         messages = [
             {"role": "system", "content": DETECTION_PROMPT},
             {
@@ -900,7 +920,7 @@ class AIService:
             if photo is None:
                 continue
             try:
-                encoded = await asyncio.to_thread(self._preprocess_image, io.BytesIO(photo))
+                encoded = await asyncio.to_thread(self._preprocess_image, photo)
             except Exception as e:
                 logger.warning(f"Leaving photo {position + 1} out of the grouping: {e}")
                 continue
@@ -1099,6 +1119,7 @@ class AIService:
                                 content=content,
                                 model=used_model,
                                 endpoint=endpoint.name,
+                                truncated=choice.get("finish_reason") == "length",
                             )
                         return content
 

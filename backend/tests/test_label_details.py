@@ -82,7 +82,9 @@ class TestAskingTheModel:
         service = AIService()
         answer = ('{"text": ["NIKE", "M"], "brand": "NIKE", "size": "M"}', None, None)
         with patch.object(service, "_call_with_fallback", AsyncMock(return_value=answer)) as call:
-            label = await READ_LABEL(service, item_image, extra_image_paths=[item_image])
+            label = await READ_LABEL(
+                service, item_image.read_bytes, extra_images=[item_image.read_bytes]
+            )
         assert label == LabelText("NIKE", "M")
         system, user = call.await_args.args[0]
         assert system["content"] == LABEL_PROMPT
@@ -98,7 +100,7 @@ class TestAskingTheModel:
             patch.object(service, "_call_with_fallback", AsyncMock(return_value=failed)),
             pytest.raises(RuntimeError, match="model crashed"),
         ):
-            await READ_LABEL(service, item_image)
+            await READ_LABEL(service, item_image.read_bytes)
 
 
 @pytest.fixture

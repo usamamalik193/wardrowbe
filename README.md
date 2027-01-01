@@ -180,6 +180,12 @@ to keep that UI; `AI_UI_ENABLED=false` hides it even with internal AI on, while
 uploads are still tagged in the background. It is read at runtime, so no frontend
 rebuild is needed.
 
+On a server you share, `USER_AI_ENDPOINTS_ENABLED=false` keeps everyone on the AI
+provider you configured, and `USER_NOTIFICATION_CHANNELS_ENABLED=false` turns off
+outfit and laundry notifications, because those only go to channels people add
+themselves. Family invite emails are still sent. The web app hides what you turn off,
+and saved endpoints and channels are kept, so they work again when you turn it back on.
+
 </details>
 
 ## Architecture
@@ -358,6 +364,62 @@ Set the same `REDIS_URL` on the API and both workers. The bundled Compose files 
 
 See [.env.example](.env.example) for all options.
 
+### Photo storage
+
+Wardrowbe stores item and outfit photos, display variants, and undo backups on disk by default.
+The API and both workers use the same uploads volume and `STORAGE_PATH`.
+
+To select an S3-compatible object store, set these values on the API, tagging worker, and image
+worker. The bundled Compose files share these settings across all three.
+
+| Variable | Value |
+|---|---|
+| `IMAGE_STORAGE_BACKEND` | `local` (default) or `s3` |
+| `S3_BUCKET` | Private bucket name, required in S3 mode |
+| `S3_REGION` | Bucket region. When omitted, the SDK resolves the region from its configuration. |
+| `S3_PREFIX` | Optional directory-like key prefix, for example `wardrowbe/photos` |
+| `AWS_ENDPOINT_URL_S3` | Optional custom S3 API endpoint. Leave empty for Amazon S3. |
+| `AWS_REQUEST_CHECKSUM_CALCULATION` | `when_supported` (default) or `when_required` for providers that require it |
+| `AWS_RESPONSE_CHECKSUM_VALIDATION` | `when_supported` (default) or `when_required` for providers that require it |
+
+Keep the bucket private. Configure an AWS IAM role or another standard SDK
+credential source for all three services. Compose also forwards
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` to those
+services. On Amazon S3, keep Block Public Access enabled and grant `s3:GetObject`,
+`s3:PutObject`, and `s3:DeleteObject` on the photo objects. Grant `s3:ListBucket`
+on the dedicated bucket so S3 can report a missing key as a 404. On other
+providers, grant equivalent bucket-scoped access using the provider's permission model.
+Successful image requests still go through Wardrowbe's signed or authenticated
+endpoint, with private caching. In S3 mode the API streams images using S3's
+cache validators and single byte-range support. Requests for multiple ranges
+return the complete image.
+[AWS credentials guide](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html) ·
+[Custom S3 endpoints](https://docs.aws.amazon.com/sdkref/latest/guide/feature-ss-endpoints.html) ·
+[S3 security best practices](https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html) ·
+[S3 GetObject permissions](https://docs.aws.amazon.com/boto3/latest/reference/services/s3/client/get_object.html)
+
+#### Example: Garage
+
+For a Garage instance configured with region `garage`, create a private bucket
+and a dedicated access key with read and write permissions on that bucket. Set
+the following in `.env`, using your own S3 endpoint and credentials.
+
+```dotenv
+IMAGE_STORAGE_BACKEND=s3
+S3_BUCKET=wardrowbe
+S3_REGION=garage
+AWS_ENDPOINT_URL_S3=https://s3.example.com
+AWS_ACCESS_KEY_ID=your-access-key-id
+AWS_SECRET_ACCESS_KEY=your-secret-access-key
+AWS_REQUEST_CHECKSUM_CALCULATION=when_required
+AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+```
+
+The checksum settings limit the SDK's additional checksum behavior for Garage
+compatibility. The S3 endpoint must be reachable from the API and both workers.
+For an existing wardrobe, keep `IMAGE_STORAGE_BACKEND=local` until the photos
+have been copied to the configured bucket under their original keys.
+
 ### Authentication
 
 - **Development Mode** (default): Simple email/name login, no setup required
@@ -404,7 +466,7 @@ An account can sign in through more than one provider. To block a person or unli
 
 ### Notifications
 
-Users add their own channels in the app: **ntfy** push notifications, **Mattermost** webhooks, or **email** (set `SMTP_HOST` and either `SMTP_USER`/`SMTP_PASSWORD` or, for a relay without authentication, `SMTP_FROM_EMAIL` in `.env`).
+Users add their own channels in the app: **ntfy** push notifications, **Mattermost** webhooks, or **email** (set `SMTP_HOST` and either `SMTP_USER`/`SMTP_PASSWORD` or, for a relay without authentication, `SMTP_FROM_EMAIL` in `.env`). Set `USER_NOTIFICATION_CHANNELS_ENABLED=false` to turn channels off for everyone.
 
 ### Weather and location
 
