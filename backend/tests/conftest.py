@@ -13,6 +13,7 @@ os.environ.pop("OIDC_CLIENT_SECRET", None)
 
 from collections.abc import AsyncGenerator
 from typing import Any
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import asyncpg
@@ -28,6 +29,8 @@ from app.config import get_settings
 from app.database import get_db
 from app.main import app
 from app.models import User, UserIdentity, UserPreference
+from app.services.ai_service import AIService
+from app.services.label_reader import LabelText
 from tests.identity_helpers import add_users_with_identities
 
 # Test database URL from environment — set in docker-compose.dev.yml, never falls back to DATABASE_URL.
@@ -209,3 +212,10 @@ def sample_tags() -> dict[str, Any]:
         "season": ["spring", "fall", "all-season"],
         "confidence": 0.85,
     }
+
+
+@pytest.fixture(autouse=True)
+def no_label_reading(monkeypatch):
+    """Analysing an item also asks the model to read its labels. Tests that stub only the analysis
+    would otherwise send that request to whatever AI_BASE_URL points at."""
+    monkeypatch.setattr(AIService, "read_label", AsyncMock(return_value=LabelText()))

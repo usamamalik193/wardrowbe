@@ -295,7 +295,12 @@ async def test_tag_item_image_runs_ai_when_enabled(monkeypatch):
 
         def scalar_one_or_none(self):
             return SimpleNamespace(
-                user_id=uuid4(), ai_endpoints=None, image_path=None, additional_images=[]
+                user_id=uuid4(),
+                ai_endpoints=None,
+                image_path=None,
+                additional_images=[],
+                brand=None,
+                tags={},
             )
 
     class _Session:

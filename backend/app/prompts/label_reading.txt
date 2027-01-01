@@ -1,0 +1,10 @@
+OUTPUT ONLY JSON. NO EXPLANATIONS.
+
+Read the text that is printed, woven or embroidered on the garment and its labels in these photos.
+
+Return exactly this structure:
+{"text":[],"brand":null,"size":null}
+
+"text": every word and number you can actually read, copied as printed. Leave it empty when there is no readable text. Most photos have none.
+"brand": the brand name, only if it is in "text", otherwise null.
+"size": the garment size, only if it is in "text", otherwise null.

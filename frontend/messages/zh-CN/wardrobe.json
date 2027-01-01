@@ -261,6 +261,7 @@
       "logEarlierWear": "记录更早日期的穿着"
     },
     "brand": "品牌",
+    "size": "尺码",
     "invalidDate": "请输入完整日期，或将其清空。",
     "invalidPrice": "请输入不小于零、最多两位小数的价格。",
     "name": "名称",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "补充备注...",
       "brandName": "品牌名称",
+      "size": "例如 M 或 42",
       "itemName": "单品名称",
       "selectColor": "选择颜色",
       "subtype": "例如：卡其裤、切尔西",
@@ -331,6 +333,7 @@
       "title": "用于"
     },
     "view": {
+      "size": "尺码：{value}",
       "addedDate": "添加于{date}",
       "aiAnalysis": "AI 分析",
       "aiAnalyzing": "AI 分析中...",

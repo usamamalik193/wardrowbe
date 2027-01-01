@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -94,6 +95,32 @@ def _extra_photo_paths(item: ClothingItem) -> list[Path]:
     return present
 
 
+def _lacks_label_details(item: ClothingItem) -> bool:
+    """Whether the brand or size is empty, and not because a person emptied it."""
+    tags = item.tags or {}
+    kept = tags.get("user_edited_keys") or []
+    found = {"brand": item.brand, "size": tags.get("size")}
+    return any(not found[key] and key not in kept for key in found)
+
+
+async def _add_label_details(
+    ai_service: AIService, tags: ClothingTags, path: Path, extra_paths: list[Path], budget: float
+) -> None:
+    """Put the brand and size from the photos into `tags`. They are a bonus, so a failure or a
+    lack of time leaves them empty instead of costing the analysis that already succeeded."""
+    if budget < MIN_CALL_BUDGET_SECONDS:
+        logger.info("No time left to read the label")
+        return
+    try:
+        label = await asyncio.wait_for(
+            ai_service.read_label(path, extra_image_paths=extra_paths), timeout=budget
+        )
+    except Exception as e:
+        logger.warning(f"Could not read the label: {str(e) or type(e).__name__}")
+        return
+    tags.brand, tags.size = label.brand, label.size
+
+
 async def _clear_ai_started_at(ctx: dict, item_id: str) -> None:
     db = get_db_session(ctx)
     try:
@@ -134,6 +161,7 @@ def tags_to_item_fields(tags: ClothingTags, raw_response: str | None = None) -> 
         "season": tags.season or [],
         "formality": tags.formality,
         "fit": tags.fit,
+        "size": tags.size,
     }
     if tags.logprobs_confidence is not None:
         tags_jsonb["logprobs_confidence"] = tags.logprobs_confidence
@@ -148,6 +176,7 @@ def tags_to_item_fields(tags: ClothingTags, raw_response: str | None = None) -> 
         "style": tags.style,
         "formality": tags.formality,
         "season": tags.season,
+        "brand": tags.brand,
         "tags": tags_jsonb,  # Populate the tags JSONB field for frontend
         "ai_processed": True,
         "ai_confidence": tags.confidence,
@@ -239,6 +268,9 @@ async def update_item_status_to_error(ctx: dict, item_id: str, failure: dict[str
 
 _NOTHING = (None, [], "", {})
 _UNSET_LABEL = (None, "", "unknown")
+# Mostly typed in by hand, and never recorded as edits when they were, so the AI cannot tell
+# its own earlier answer from a person's and must not replace either.
+_FILL_ONLY = ("brand", "size")
 
 
 def _ai_may_set(
@@ -249,11 +281,11 @@ def _ai_may_set(
     Normally the AI only fills what is empty (an unknown type or colour counts as empty).
     On "re-analyse and replace" it overwrites its own earlier answers, but never a field
     in `kept` (the keys a person set or cleared by hand, which it never refills either)
-    and never with an empty or unknown answer.
+    and never with an empty or unknown answer. A brand or size is only ever filled in.
     """
     if field in kept:
         return False
-    if replace:
+    if replace and field not in _FILL_ONLY:
         return value not in _NOTHING and value != "unknown"
     if field in ("type", "primary_color"):
         return not current or current == "unknown"
@@ -289,6 +321,7 @@ async def tag_item_image(
         ai_endpoints = None
         locale = DEFAULT_LOCALE
         extra_paths: list[Path] = []
+        deadline = time.monotonic() + worker_job_timeout_seconds() - CALL_BUDGET_MARGIN_SECONDS
         db = get_db_session(ctx)
         try:
             # Joined, not a second query: choosing another main photo swaps it with an extra
@@ -315,6 +348,7 @@ async def tag_item_image(
                 return {"status": "error", "error": "Image not found"}
 
             extra_paths = _extra_photo_paths(item)
+            read_label = _lacks_label_details(item)
 
             locale_result = await db.execute(select(User.locale).where(User.id == item.user_id))
             locale = locale_result.scalar_one_or_none() or DEFAULT_LOCALE
@@ -347,6 +381,9 @@ async def tag_item_image(
             ai_service.analyze_image(path, locale=locale, extra_image_paths=extra_paths),
             timeout=_tagging_call_budget(ai_service),
         )
+        if read_label:
+            budget = min(get_settings().ai_timeout, deadline - time.monotonic())
+            await _add_label_details(ai_service, tags, path, extra_paths, budget)
 
         logger.info(
             f"AI analysis complete for item {item_id}: type={tags.type}, color={tags.primary_color}"
@@ -395,7 +432,7 @@ async def tag_item_image(
                     setattr(item, field, value)
                 elif field == "tags":
                     # Merge, do not replace. The JSONB also carries user-owned
-                    # keys the model never emits (size, care_instructions,
+                    # keys the model never emits (care_instructions,
                     # source_url). Same rule as the column guards below: the
                     # AI fills a key that is empty and never overwrites one
                     # that is set, so a manual `fit` survives re-analysis.

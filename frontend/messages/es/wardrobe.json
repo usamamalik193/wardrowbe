@@ -261,6 +261,7 @@
       "logEarlierWear": "Registrar un uso en una fecha anterior"
     },
     "brand": "Marca",
+    "size": "Talla",
     "invalidDate": "Introduce la fecha completa o bórrala.",
     "invalidPrice": "Introduce un precio igual o superior a cero, con dos decimales como máximo.",
     "name": "Nombre",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "Notas adicionales…",
       "brandName": "Nombre de la marca",
+      "size": "p. ej., M o 42",
       "itemName": "Nombre de la prenda",
       "selectColor": "Elegir color",
       "subtype": "p. ej., chinos, Chelsea",
@@ -331,6 +333,7 @@
       "title": "Se usa en"
     },
     "view": {
+      "size": "Talla {value}",
       "addedDate": "Añadida el {date}",
       "aiAnalysis": "Análisis de la IA",
       "aiAnalyzing": "La IA está analizando…",

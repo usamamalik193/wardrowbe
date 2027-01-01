@@ -261,6 +261,7 @@
       "logEarlierWear": "이전 날짜의 착용 기록"
     },
     "brand": "브랜드",
+    "size": "사이즈",
     "invalidDate": "날짜를 모두 입력하거나 비워 두세요.",
     "invalidPrice": "0 이상, 소수점 둘째 자리까지의 가격을 입력하세요.",
     "name": "이름",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "추가 메모...",
       "brandName": "브랜드명",
+      "size": "예: M 또는 42",
       "itemName": "아이템 이름",
       "selectColor": "색상 선택",
       "subtype": "예: 치노, 첼시",
@@ -331,6 +333,7 @@
       "title": "사용된 곳"
     },
     "view": {
+      "size": "사이즈: {value}",
       "addedDate": "{date} 추가됨",
       "aiAnalysis": "AI 분석",
       "aiAnalyzing": "AI 분석 중...",

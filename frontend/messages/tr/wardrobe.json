@@ -261,6 +261,7 @@
       "logEarlierWear": "Daha önceki bir tarihte giyildi olarak kaydet"
     },
     "brand": "Marka",
+    "size": "Beden",
     "invalidDate": "Tarihin tamamını gir ya da alanı boşalt.",
     "invalidPrice": "Sıfır veya daha büyük, en fazla iki ondalık basamaklı bir fiyat gir.",
     "name": "Ad",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "Ek notlar...",
       "brandName": "Marka adı",
+      "size": "örn. M veya 42",
       "itemName": "Parça adı",
       "selectColor": "Renk seç",
       "subtype": "ör. chino, chelsea",
@@ -331,6 +333,7 @@
       "title": "Kullanıldığı yerler"
     },
     "view": {
+      "size": "Beden: {value}",
       "addedDate": "Eklenme: {date}",
       "aiAnalysis": "Yapay Zekâ Analizi",
       "aiAnalyzing": "Yapay Zekâ Analiz Ediyor...",

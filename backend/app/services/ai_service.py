@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.services.garment_detector import DETECTION_EXAMPLE, DetectedGarment, parse_detection
+from app.services.label_reader import LabelText, parse_label
 from app.services.photo_grouping import parse_groups
 from app.utils.ai_endpoints import endpoint_api_key
 from app.utils.errors import Coded
@@ -40,6 +41,8 @@ AI_RETRY_MAX_BACKOFF_S = 30
 # Longest side of the photos sent to the model. The main photo only has to show the garment;
 # an extra one can be a care label, whose small print is unreadable at the main photo's size.
 MAIN_PHOTO_MAX_PX = 512
+# The main photo when its text matters: it may itself be a label, or show one at the collar.
+MAIN_PHOTO_TEXT_MAX_PX = 1024
 EXTRA_PHOTO_MAX_PX = 2048
 
 
@@ -76,6 +79,9 @@ class ClothingTags(BaseModel):
     # didn't know" (type missing) stays distinguishable from "the model answered
     # something we don't support" (e.g. "culottes"), which otherwise both read "unknown".
     unrecognized_type: str | None = None
+    # Filled in from read_label, not by the analysis itself.
+    brand: str | None = None
+    size: str | None = None
 
     def has_content(self) -> bool:
         return bool(
@@ -98,6 +104,7 @@ DESCRIPTION_PROMPT = load_prompt("clothing_description")
 # Appended to both analysis prompts when an item has extra photos (back, fabric, label).
 MULTI_VIEW_PROMPT = load_prompt("multi_view")
 GROUPING_PROMPT = load_prompt("photo_grouping")
+LABEL_PROMPT = load_prompt("label_reading")
 DETECTION_PROMPT = render_tagging_prompt(load_prompt("garment_detection")).replace(
     "<<EXAMPLE>>", json.dumps(DETECTION_EXAMPLE)
 )
@@ -829,6 +836,34 @@ class AIService:
             raise description_error or AIUnusableResponseError("AI returned nothing usable")
 
         return tags
+
+    async def read_label(
+        self, image_path: str | Path, *, extra_image_paths: Sequence[str | Path] = ()
+    ) -> LabelText:
+        """The brand and size the garment's photos spell out; empty when they show neither.
+
+        A request of its own: asked for them along with the tags, small models invent both.
+        Raises when no endpoint gave an answer.
+        """
+        main_image = await asyncio.to_thread(
+            self._preprocess_image, image_path, MAIN_PHOTO_TEXT_MAX_PX
+        )
+        extra_images = await asyncio.to_thread(self._preprocess_extra_images, extra_image_paths)
+
+        def request(images: list[str]) -> list[dict]:
+            return [
+                {"role": "system", "content": LABEL_PROMPT},
+                {"role": "user", "content": [_image_part(image) for image in images]},
+            ]
+
+        content, error, _ = await self._call_with_fallback(
+            request([main_image, *extra_images]),
+            "label",
+            single_image_messages=request([main_image]) if extra_images else None,
+        )
+        if content is None:
+            raise error or AIUnusableResponseError("AI returned nothing usable")
+        return parse_label(content)
 
     async def detect_garments(self, image_path: str | Path) -> list[DetectedGarment]:
         """Ask the vision model where each garment in the photo is. Writes nothing.

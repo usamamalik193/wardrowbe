@@ -338,7 +338,7 @@ class ItemService:
         # Maintained below; a client cannot set or clear it.
         incoming.pop("user_edited_keys", None)
 
-        if incoming or any(field in update_data for field in _EDITABLE_ITEM_FIELDS):
+        if incoming or any(field in update_data for field in (*_EDITABLE_ITEM_FIELDS, "brand")):
             # Re-read under a row lock and compare against that, not against `item`, which was
             # loaded before the lock: a re-analysis committing in between would otherwise be
             # overwritten without the person's change being recorded. Selecting columns still
@@ -351,6 +351,7 @@ class ItemService:
                         ClothingItem.subtype,
                         ClothingItem.primary_color,
                         ClothingItem.colors,
+                        ClothingItem.brand,
                     )
                     .where(ClothingItem.id == item.id)
                     .with_for_update()
@@ -394,6 +395,12 @@ class ItemService:
                 for key, val in incoming.items()
                 if key not in USER_TAG_KEYS and existing.get(key) != val
             ]
+            # The AI fills in a brand or size only while it is empty, so a value is safe as it is
+            # and only clearing one has to be recorded, or the next analysis would put it back.
+            if locked.brand and not update_data.get("brand", locked.brand):
+                edited.append("brand")
+            if existing.get("size") and not incoming.get("size", existing["size"]):
+                edited.append("size")
             if not client_sent_colors:
                 edited = [key for key in edited if key != "colors"]
             unlocked = _handed_back_to_the_ai(update_data, incoming, edited)

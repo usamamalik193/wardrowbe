@@ -261,6 +261,7 @@
       "logEarlierWear": "Tragen an einem früheren Datum erfassen"
     },
     "brand": "Marke",
+    "size": "Größe",
     "invalidDate": "Gib das vollständige Datum ein oder leere das Feld.",
     "invalidPrice": "Gib einen Preis von null oder mehr mit höchstens zwei Nachkommastellen ein.",
     "name": "Name",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "Zusätzliche Notizen...",
       "brandName": "Markenname",
+      "size": "z. B. M oder 42",
       "itemName": "Name des Stücks",
       "selectColor": "Farbe auswählen",
       "subtype": "z. B. Chinos, Chelsea",
@@ -331,6 +333,7 @@
       "title": "Verwendet in"
     },
     "view": {
+      "size": "Größe {value}",
       "addedDate": "Hinzugefügt am {date}",
       "aiAnalysis": "KI-Analyse",
       "aiAnalyzing": "KI analysiert...",

@@ -261,6 +261,7 @@
       "logEarlierWear": "Enregistrer un port à une date antérieure"
     },
     "brand": "Marque",
+    "size": "Taille",
     "invalidDate": "Saisissez la date complète ou effacez-la.",
     "invalidPrice": "Saisis un prix supérieur ou égal à zéro, avec au plus deux décimales.",
     "name": "Nom",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "Notes supplémentaires...",
       "brandName": "Nom de la marque",
+      "size": "p. ex. M ou 42",
       "itemName": "Nom de l'article",
       "selectColor": "Sélectionner une couleur",
       "subtype": "ex. chino, chelsea",
@@ -331,6 +333,7 @@
       "title": "Utilisé dans"
     },
     "view": {
+      "size": "Taille {value}",
       "addedDate": "Ajouté le {date}",
       "aiAnalysis": "Analyse IA",
       "aiAnalyzing": "Analyse IA en cours...",

@@ -261,6 +261,7 @@
       "logEarlierWear": "記錄更早日期的穿著"
     },
     "brand": "品牌",
+    "size": "尺寸",
     "invalidDate": "請輸入完整日期，或將其清空。",
     "invalidPrice": "請輸入不小於零、最多兩位小數的價格。",
     "name": "名稱",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "備註...",
       "brandName": "品牌名稱",
+      "size": "例如 M 或 42",
       "itemName": "單品名稱",
       "selectColor": "選擇顏色",
       "subtype": "例如：卡其褲、切爾西",
@@ -331,6 +333,7 @@
       "title": "用於"
     },
     "view": {
+      "size": "尺寸：{value}",
       "addedDate": "新增於 {date}",
       "aiAnalysis": "AI 分析",
       "aiAnalyzing": "AI 分析中...",

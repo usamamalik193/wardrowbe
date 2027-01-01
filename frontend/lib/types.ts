@@ -13,7 +13,7 @@ export interface ItemTags {
   formality?: string;
   fit?: string;
   logprobs_confidence?: number;
-  // User-owned keys. The AI never emits these.
+  // User-owned keys. The AI fills an empty size from a label, and never emits the others.
   size?: string;
   care_instructions?: string;
   source_url?: string;
@@ -27,7 +27,7 @@ export interface Item {
   type: string;
   subtype?: string | null;
   name?: string;
-  brand?: string;
+  brand?: string | null;
   notes?: string;
   purchase_date?: string | null;
   // A decimal string ("12.50"): the API sends money as text so no cents are lost.

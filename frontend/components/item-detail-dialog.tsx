@@ -34,6 +34,7 @@ import {
   CalendarClock,
   Receipt,
   Recycle,
+  Ruler,
 } from 'lucide-react';
 import {
   Dialog,
@@ -125,6 +126,7 @@ interface EditForm {
   type: string;
   subtype: string;
   brand: string;
+  size: string;
   primary_color: string;
   notes: string;
   purchase_date: string;
@@ -147,6 +149,7 @@ function editFormFromItem(item: Item): EditForm {
     // supported type doesn't lose what the model actually saw.
     subtype: item.subtype || (item.type === 'unknown' && item.ai_unrecognized_type) || '',
     brand: item.brand || '',
+    size: item.tags?.size || '',
     primary_color: primaryColorOfItem(item) || '',
     notes: item.notes || '',
     purchase_date: item.purchase_date || '',
@@ -192,6 +195,7 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
     type: '',
     subtype: '',
     brand: '',
+    size: '',
     primary_color: '',
     notes: '',
     purchase_date: '',
@@ -281,7 +285,8 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
     const subtype = editForm.subtype.trim();
     // null (not undefined) so clearing the field actually clears it server-side.
     if (subtype !== before.subtype) data.subtype = subtype || null;
-    if (editForm.brand !== before.brand) data.brand = editForm.brand || undefined;
+    const brand = editForm.brand.trim();
+    if (brand !== before.brand) data.brand = brand || null;
     if (editForm.primary_color !== before.primary_color) {
       data.primary_color = editForm.primary_color || undefined;
     }
@@ -310,6 +315,8 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
       editForm.primary_color || undefined,
       primaryColorOfItem(base),
     );
+    const size = editForm.size.trim();
+    if (size !== before.size) tagChanges.size = size || null;
     if (Object.keys(tagChanges).length > 0) data.tags = tagChanges;
 
     if (Object.keys(data).length === 0) {
@@ -884,13 +891,27 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
                       ))}
                     </datalist>
                   </div>
-                  <div className="space-y-2">
-                    <Label>{t('brand')}</Label>
-                    <Input
-                      value={editForm.brand}
-                      onChange={(e) => setEditForm({ ...editForm, brand: e.target.value })}
-                      placeholder={t('placeholders.brandName')}
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="item-brand">{t('brand')}</Label>
+                      <Input
+                        id="item-brand"
+                        maxLength={100}
+                        value={editForm.brand}
+                        onChange={(e) => setEditForm({ ...editForm, brand: e.target.value })}
+                        placeholder={t('placeholders.brandName')}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="item-size">{t('size')}</Label>
+                      <Input
+                        id="item-size"
+                        maxLength={32}
+                        value={editForm.size}
+                        onChange={(e) => setEditForm({ ...editForm, size: e.target.value })}
+                        placeholder={t('placeholders.size')}
+                      />
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label>{t('primaryColor')}</Label>
@@ -1026,6 +1047,12 @@ export function ItemDetailDialog({ item, open, onOpenChange }: ItemDetailDialogP
                       <div className="flex items-center gap-2 text-sm">
                         <Tag className="h-4 w-4 text-muted-foreground" />
                         <span>{item.brand}</span>
+                      </div>
+                    )}
+                    {item.tags?.size && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Ruler className="h-4 w-4 text-muted-foreground" />
+                        <span>{t('view.size', { value: item.tags.size })}</span>
                       </div>
                     )}
                     {(item.purchase_date || item.purchase_price != null) && (

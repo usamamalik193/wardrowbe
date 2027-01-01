@@ -261,6 +261,7 @@
       "logEarlierWear": "以前の日付で着用を記録"
     },
     "brand": "ブランド",
+    "size": "サイズ",
     "invalidDate": "日付をすべて入力するか、空にしてください。",
     "invalidPrice": "0以上、小数点以下2桁までの価格を入力してください。",
     "name": "名前",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "メモ...",
       "brandName": "ブランド名",
+      "size": "例：M、42",
       "itemName": "アイテム名",
       "selectColor": "色を選択",
       "subtype": "例：チノパン、チェルシー",
@@ -331,6 +333,7 @@
       "title": "使用先"
     },
     "view": {
+      "size": "サイズ：{value}",
       "addedDate": "{date}に追加",
       "aiAnalysis": "AI分析",
       "aiAnalyzing": "AI分析中...",

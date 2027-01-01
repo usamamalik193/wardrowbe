@@ -8,6 +8,7 @@ export interface TagChanges {
   material?: string | null;
   formality?: string | null;
   fit?: string | null;
+  size?: string | null;
   style?: string[];
   season?: string[];
   colors?: string[];

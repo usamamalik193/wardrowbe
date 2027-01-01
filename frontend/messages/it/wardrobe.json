@@ -261,6 +261,7 @@
       "logEarlierWear": "Registra un utilizzo in una data precedente"
     },
     "brand": "Marca",
+    "size": "Taglia",
     "invalidDate": "Inserisci la data completa oppure cancellala.",
     "invalidPrice": "Inserisci un prezzo pari o superiore a zero, con al massimo due decimali.",
     "name": "Nome",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "Note aggiuntive...",
       "brandName": "Nome marca",
+      "size": "es. M o 42",
       "itemName": "Nome capo",
       "selectColor": "Seleziona colore",
       "subtype": "es. chino, chelsea",
@@ -331,6 +333,7 @@
       "title": "Usato in"
     },
     "view": {
+      "size": "Taglia {value}",
       "addedDate": "Aggiunto il {date}",
       "aiAnalysis": "Analisi IA",
       "aiAnalyzing": "Analisi IA in corso...",

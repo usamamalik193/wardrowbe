@@ -261,6 +261,7 @@
       "logEarlierWear": "Log a wear on an earlier date"
     },
     "brand": "Brand",
+    "size": "Size",
     "invalidDate": "Enter the whole date, or clear it.",
     "invalidPrice": "Enter a price of zero or more, with at most two decimals.",
     "name": "Name",
@@ -273,6 +274,7 @@
     "placeholders": {
       "additionalNotes": "Additional notes...",
       "brandName": "Brand name",
+      "size": "e.g., M or 42",
       "itemName": "Item name",
       "selectColor": "Select color",
       "subtype": "e.g. chinos, chelsea",
@@ -331,6 +333,7 @@
       "title": "Used in"
     },
     "view": {
+      "size": "Size {value}",
       "addedDate": "Added {date}",
       "aiAnalysis": "AI Analysis",
       "aiAnalyzing": "AI Analyzing...",
